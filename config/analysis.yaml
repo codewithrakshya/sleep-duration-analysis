@@ -2,7 +2,9 @@ build: GRCh37
 
 factor_gwas:
   name: GenomicSEM
-  fuma_dir: input/fuma/SleepDuration_Factor_FUMA_job781252
+  # Leave fuma_dir empty to automatically select the highest-numbered SleepDuration factor FUMA job.
+  fuma_dir:
+  select_latest: true
 
 source_gwas:
   - name: Dashti

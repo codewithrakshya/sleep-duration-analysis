@@ -10,7 +10,12 @@ rule all:
         f"{RESULTS}/04_gene_prioritization/novel_locus_genes.tsv",
         f"{RESULTS}/05_functional_summary/fuma_functional_summary.tsv",
         f"{RESULTS}/06_annotation_qc/annotation_summary.tsv",
-        f"{RESULTS}/07_final/novel_loci_and_genes.tsv"
+        f"{RESULTS}/07_final/novel_loci_and_genes.tsv",
+        "reports/presentation_figures/01_factor_locus_source_overlap.pdf",
+        "reports/presentation_figures/02_factor_loci_manhattan.pdf",
+        "reports/presentation_figures/03_novel_locus_magma_genes.pdf",
+        "reports/presentation_figures/04_fuma_locus_snp_counts.pdf",
+        "reports/presentation_figures/05_factor_annotation_counts.pdf"
 
 rule qc_fuma:
     output: f"{RESULTS}/01_qc/fuma_qc.tsv"
@@ -48,3 +53,26 @@ rule join_results:
         annotations=rules.annotation_qc.output
     output: f"{RESULTS}/07_final/novel_loci_and_genes.tsv"
     shell: "python scripts/07_join_results.py --config config/analysis.yaml --output {output}"
+
+rule presentation_figures:
+    input:
+        overlap=rules.compare_loci.output,
+        genes=rules.prioritize_genes.output,
+        qc=rules.qc_fuma.output,
+        annotations=rules.annotation_qc.output
+    output:
+        "reports/presentation_figures/01_factor_locus_source_overlap.pdf",
+        "reports/presentation_figures/02_factor_loci_manhattan.pdf",
+        "reports/presentation_figures/03_novel_locus_magma_genes.pdf",
+        "reports/presentation_figures/04_fuma_locus_snp_counts.pdf",
+        "reports/presentation_figures/05_factor_annotation_counts.pdf"
+    shell: "python scripts/08_make_figures.py"
+
+rule fuma_snp_density_figures:
+    input:
+        rules.qc_fuma.output
+    output:
+        "reports/presentation_figures/06_fuma_hierarchy_counts.pdf",
+        "reports/presentation_figures/07_snp_density_ratios.pdf",
+        "reports/presentation_figures/08_independent_snp_density_distribution.pdf"
+    shell: "python scripts/09_make_snp_density_figures.py"

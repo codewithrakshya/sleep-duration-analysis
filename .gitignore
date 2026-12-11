@@ -1,7 +1,38 @@
+# macOS and editor files
+.DS_Store
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
-.snakejob/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Snakemake
 .snakemake/
+.snakejob/
+
+# Local analysis inputs: never commit study data or reference resources
+input/fuma/*
+!input/fuma/.gitkeep
+input/gwas_summary_statistics/*
+!input/gwas_summary_statistics/.gitkeep
+input/reference/*
+!input/reference/.gitkeep
+
+# Generated outputs and local archives
+output/
 results/*
-!results/**/.gitkeep
+!results/.gitkeep
+reports/
+results_archive/
+Rplots.pdf
+FUMA_Supplementary_Tables*.xlsx
+
+# Personal notes
+local_notes/
+
+# R session state
+.Rhistory
+.RData
