@@ -1,0 +1,95 @@
+sleepfactor: wrote 872,687 variants; invalid rows: 0; absent from LD reference: 4,475,035; allele mismatches: 0. Output: /wynton/group/andrews/users/rakshyasharma/sleep-duration-analysis/results/gctb/sleepfactor.ma
+******************************************************************
+* GCTB 2.5.1                                                     *
+* Genome-wide Complex Trait Bayesian analysis                    *
+* Authors: Jian Zeng, Luke Lloyd-Jones, Zhili Zheng, Shouye Liu  *
+* MIT License                                                    *
+******************************************************************
+
+Analysis started: Fri Dec 11 16:19:08 2026
+
+Options:
+
+--sbayes S
+--ldm /wynton/group/andrews/users/rakshyasharma/gctb_reference/ukbEURu_imp_v3_HM3_n50k.chisq10.ldm.sparse
+--gwas-summary /wynton/group/andrews/users/rakshyasharma/sleep-duration-analysis/results/gctb/sleepfactor.ma
+--out /wynton/group/andrews/users/rakshyasharma/sleep-duration-analysis/results/gctb/sleepfactor
+
+Reading SNP info from [/wynton/group/andrews/users/rakshyasharma/gctb_reference/ukbEURu_imp_v3_HM3_n50k.chisq10.ldm.sparse.info].
+1258683 SNPs to be included from [/wynton/group/andrews/users/rakshyasharma/gctb_reference/ukbEURu_imp_v3_HM3_n50k.chisq10.ldm.sparse.info].
+Reading GWAS summary data from [/wynton/group/andrews/users/rakshyasharma/sleep-duration-analysis/results/gctb/sleepfactor.ma].
+flipped 630883 SNPs according to the minor allele in the reference and GWAS samples.
+872687 matched SNPs in the GWAS summary data (in total 872687 SNPs).
+872687 SNPs on 22 chromosomes are included.
+Reading sparse LD matrix from [/wynton/group/andrews/users/rakshyasharma/gctb_reference/ukbEURu_imp_v3_HM3_n50k.chisq10.ldm.sparse.bin]...
+Per-SNP window size mean 764.541 sd 351.821.
+LD matrix diagonal mean 1.00032 sd 0.00452461.
+Read LD matrix for 872687 SNPs (time used: 0:0:48).
+
+Data summary:
+                                             mean       sd
+            GWAS SNP Phenotypic variance    0.984    0.055
+                 GWAS SNP heterozygosity    0.315    0.139
+                    GWAS SNP sample size   460003        0
+                         GWAS SNP effect   -0.000    0.004
+                             GWAS SNP SE    0.003    0.001
+            MME left-hand-side diagonals 144830.469 63802.277
+                     MME right-hand-side   -2.560  513.409
+                    LD sampling variance    1.008    0.004
+                                LD score   19.856   17.829
+
+SBayesS
+Algorithm: HMC.
+scale factor: 8.88697e-05
+MCMC launched ...
+  Chain length: 3000 iterations
+  Burn-in: 1000 iterations
+
+   Iter         Pi         NnzSnp       SigmaSq         S         ResVar       GenVar      SigmaSqG        hsq          AR        Stepsize     TimeLeft  
+    100       0.0268        23530       0.0000       -0.4377      0.9049       0.0737       0.0749       0.0755       1.0000       0.0062       0:7:44   
+    200       0.0318        27837       0.0000       -0.4317      0.9027       0.0730       0.0755       0.0748       0.7400       0.0136       0:8:52   
+    300       0.0351        30577       0.0000       -0.3757      0.9029       0.0732       0.0749       0.0750       0.7833       0.0087       0:10:12  
+    400       0.0357        31097       0.0000       -0.3345      0.9015       0.0724       0.0722       0.0742       0.7800       0.0126       0:9:58   
+    500       0.0356        31216       0.0000       -0.3252      0.9029       0.0737       0.0754       0.0755       0.7240       0.0100       0:9:30   
+    600       0.0364        32024       0.0000       -0.3768      0.9060       0.0734       0.0747       0.0752       0.7050       0.0100        0:9:4   
+    700       0.0374        32708       0.0000       -0.2956      0.9012       0.0732       0.0752       0.0750       0.6800       0.0100       0:8:35   
+    800       0.0362        31652       0.0000       -0.2595      0.9036       0.0726       0.0743       0.0743       0.6775       0.0100       0:8:12   
+    900       0.0394        34235       0.0000       -0.2280      0.9048       0.0723       0.0760       0.0741       0.6822       0.0100       0:7:46   
+   1000       0.0412        36003       0.0000       -0.1588      0.9051       0.0719       0.0751       0.0736       0.6630       0.0100       0:7:26   
+   1100       0.0422        36665       0.0000       -0.1665      0.9012       0.0745       0.0777       0.0763       0.6291       0.0100        0:7:6   
+   1200       0.0406        35115       0.0000       -0.1866      0.9050       0.0733       0.0754       0.0750       0.6117       0.0100       0:6:46   
+   1300       0.0408        35719       0.0000       -0.1252      0.9031       0.0745       0.0753       0.0763       0.6008       0.0080       0:6:29   
+   1400       0.0404        35148       0.0000       -0.2805      0.9036       0.0743       0.0763       0.0760       0.6129       0.0080       0:6:10   
+   1500       0.0419        36436       0.0000       -0.2075      0.9022       0.0749       0.0776       0.0767       0.6220       0.0080       0:5:50   
+   1600       0.0365        31979       0.0000       -0.2447      0.9051       0.0716       0.0724       0.0733       0.6338       0.0080       0:5:28   
+   1700       0.0376        32700       0.0000       -0.2349      0.9074       0.0740       0.0767       0.0758       0.6465       0.0080        0:5:7   
+   1800       0.0388        33758       0.0000       -0.1910      0.9052       0.0727       0.0746       0.0745       0.6544       0.0080       0:4:46   
+   1900       0.0370        32139       0.0000       -0.2036      0.9042       0.0734       0.0753       0.0751       0.6653       0.0080       0:4:25   
+   2000       0.0354        30830       0.0000       -0.2825      0.9012       0.0743       0.0759       0.0760       0.6750       0.0080        0:4:2   
+   2100       0.0347        30292       0.0000       -0.3477      0.9038       0.0722       0.0754       0.0740       0.6848       0.0080       0:3:38   
+   2200       0.0382        33151       0.0000       -0.3923      0.9051       0.0735       0.0747       0.0753       0.6909       0.0080       0:3:14   
+   2300       0.0392        34101       0.0000       -0.3255      0.9029       0.0748       0.0770       0.0766       0.6991       0.0080       0:2:51   
+   2400       0.0381        33347       0.0000       -0.2176      0.9037       0.0752       0.0775       0.0770       0.7079       0.0080       0:2:27   
+   2500       0.0416        36202       0.0000       -0.3473      0.9021       0.0749       0.0755       0.0767       0.7116       0.0080        0:2:3   
+   2600       0.0442        38525       0.0000       -0.2493      0.9034       0.0732       0.0754       0.0750       0.7154       0.0080       0:1:39   
+   2700       0.0466        40247       0.0000       -0.3000      0.9020       0.0757       0.0776       0.0775       0.7181       0.0080       0:1:14   
+   2800       0.0420        36456       0.0000       -0.2194      0.8995       0.0741       0.0750       0.0758       0.7214       0.0080       0:0:49   
+   2900       0.0421        36773       0.0000       -0.2293      0.9031       0.0726       0.0747       0.0743       0.7221       0.0080       0:0:24   
+   3000       0.0398        34931       0.0000       -0.2285      0.9019       0.0732       0.0727       0.0750       0.7267       0.0080        0:0:0   
+
+MCMC cycles completed.
+
+Posterior statistics from MCMC samples:
+
+              Mean            SD             
+        Pi    0.039746        0.002724       
+    NnzSnp    34692.289062    2385.685059    
+   SigmaSq    0.000005        0.000000       
+         S    -0.249883       0.064475       
+    ResVar    0.903060        0.002036       
+    GenVar    0.073819        0.001165       
+  SigmaSqG    0.075781        0.001503       
+       hsq    0.075601        0.001193       
+
+Analysis finished: Fri Dec 11 16:32:49 2026
+Computational time: 0:13:41

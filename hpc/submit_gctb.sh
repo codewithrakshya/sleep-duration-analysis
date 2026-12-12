@@ -24,19 +24,24 @@ if ! command -v qsub >/dev/null 2>&1; then
 fi
 
 : "${GCTB_LDM:?Set GCTB_LDM to the prefix ending in .ldm.sparse}"
-: "${GCTB_REF_FREQ:?Set GCTB_REF_FREQ to the matching PLINK .frq file}"
-export YUESLEEP_ROOT="${YUESLEEP_ROOT:-$project_root/..}"
+export GWAS_SUMSTATS_DIR="${GWAS_SUMSTATS_DIR:-$project_root/input/gwas_summary_statistics}"
 
 if [[ ! -f "${GCTB_LDM}.info" || ! -f "${GCTB_LDM}.bin" ]]; then
   echo "Could not find sparse LD matrix files: ${GCTB_LDM}.info and ${GCTB_LDM}.bin" >&2
   exit 1
 fi
-if [[ ! -f "$GCTB_REF_FREQ" ]]; then
-  echo "Could not find reference allele-frequency file: $GCTB_REF_FREQ" >&2
+if [[ ! -d "$GWAS_SUMSTATS_DIR" ]]; then
+  echo "Could not find GWAS summary-statistics directory: $GWAS_SUMSTATS_DIR" >&2
   exit 1
 fi
-if [[ ! -d "$YUESLEEP_ROOT" ]]; then
-  echo "Could not find YueSleep data directory: $YUESLEEP_ROOT" >&2
+case "$1" in
+  sleepfactor) source_file=SleepFactor_LocusBlend.b37.tsv.gz ;;
+  dashti) source_file=Dashti2019slepdur.chrall.CPRA_b37.tsv.gz ;;
+  austin_short) source_file=AustinZimmerman2023_ShortSleep.b37.chrall.tsv.gz ;;
+  portas) source_file=PortasL2026_SleepDuration.b37.chrall.tsv.gz ;;
+esac
+if [[ ! -f "$GWAS_SUMSTATS_DIR/$source_file" ]]; then
+  echo "Could not find GWAS summary-statistics file: $GWAS_SUMSTATS_DIR/$source_file" >&2
   exit 1
 fi
 

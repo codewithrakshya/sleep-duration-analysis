@@ -77,43 +77,87 @@ snakemake --cores 8
 
 ### GCTB heritability on Wynton
 
-The Wynton workflow uses GCTB's summary-statistic SBayesS model. The four input files are expected in the parent `YueSleep` directory (or in the directory set by `YUESLEEP_ROOT`):
+The Wynton workflow uses GCTB's summary-statistic SBayesS model with the SGE `qsub` workflow in `hpc/`. Put the GWAS file(s) for the trait(s) you plan to analyze under `input/gwas_summary_statistics/` in this repository. This input directory is git-ignored. Each submission processes only the selected trait; for SleepFactor alone, only `SleepFactor_LocusBlend.b37.tsv.gz` is required. The other component-GWAS files are optional and are only needed if you also want estimates for those traits.
 
-| Trait | Summary-statistic file | N used |
+| Trait | Summary-statistic file | FUMA-configured N* |
 | --- | --- | ---: |
-| SleepFactor | `LocusBlend/SleepFactor_LocusBlend.b37.tsv.gz` | 460,003 |
+| SleepFactor | `SleepFactor_LocusBlend.b37.tsv.gz` | 460,003 |
 | Dashti | `Dashti2019slepdur.chrall.CPRA_b37.tsv.gz` | 446,118 |
 | Austin-Zimmerman short sleep | `AustinZimmerman2023_ShortSleep.b37.chrall.tsv.gz` | 539,349 |
 | Portas | `PortasL2026_SleepDuration.b37.chrall.tsv.gz` | 80,013 |
 
-These N values are the values configured in the corresponding FUMA job metadata. They should be checked against the source studies before interpreting estimates.
+*These values are from the corresponding local FUMA `params.config` files; they are not independently verified study sample sizes. SleepFactor uses its configured value; the component-GWAS converters use per-variant `N`/`SS` when present and fall back to the configured value otherwise.
 
-The FUMA jobs specify a 1000 Genomes Phase 3 European panel. A public alternative is the GCTB-hosted [UKB EUR HapMap3 sparse-LD reference](https://cnsgenomics.com/data/GCTB/ukbEURu_imp_v3_HM3_n50k.chisq10.zip), a roughly 5.7-GB download. This is UK Biobank-derived rather than 1000 Genomes, so confirm that this reference and its HapMap3 variant coverage are appropriate for the analysis. The matrix must include matching `.ldm.sparse.info` and `.ldm.sparse.bin` files.
+The FUMA settings use a 1000 Genomes Phase 3 European panel. The public GCTB [UK Biobank EUR HapMap3 sparse-LD archive](https://cnsgenomics.com/data/GCTB/ukbEURu_imp_v3_HM3_n50k.chisq10.zip) is structurally compatible with GCTB SBayesS, and its UKB European ancestry makes it a plausible European reference proxy. It is not the same cohort or LD panel as 1000 Genomes, so it is not an exact match to the FUMA settings; report the reference used and prefer a sensitivity analysis with the intended 1000 Genomes panel if exact panel consistency matters.
+
+The archive contains both `ukbEURu_imp_v3_HM3_n50k.chisq10.ldm.sparse.info` and `.ldm.sparse.bin`. The `.info` file includes the matrix's `A1`, `A2`, and `A2Freq` columns; `A2Freq` is the frequency of the matrix's second allele. There is no separate frequency file in the archive and no external PLINK `.frq` file is needed. The converter matches variants by SNP ID and allele pair (accepting either allele order), uses the matrix frequency aligned to each GWAS effect allele, and skips absent IDs or incompatible allele pairs while reporting their counts. It writes GCTB's documented `.ma` columns `SNP A1 A2 freq b se p N`, where `A1` is the effect allele and `freq` is its frequency. `eur_w_ld_chr` is LDSC LD-score data, not a GCTB matrix.
+
+The archive is about 5.73 GB compressed; its sparse `.bin` expands to about 10.18 GB and the `.info` to about 219 MB. Keep both the archive and extracted files outside this Git repository and allow at least 20 GB free for download plus extraction.
+
+#### Transfer data from your Mac
+
+Run these commands in a **Mac terminal**, not in a Wynton `dev`/compute shell. Wynton's published SSH example uses `log2.wynton.ucsf.edu`; outside the UCSF network, connect to the UCSF VPN or complete Wynton's SSH two-factor authentication. The `/Users/...` paths below exist only on the Mac.
 
 ```bash
-mkdir -p /path/to/shared/reference/gctb
-cd /path/to/shared/reference/gctb
-curl -fL --retry 5 \
-  -o ukbEURu_imp_v3_HM3_n50k.chisq10.zip \
-  https://cnsgenomics.com/data/GCTB/ukbEURu_imp_v3_HM3_n50k.chisq10.zip
-unzip -l ukbEURu_imp_v3_HM3_n50k.chisq10.zip | head -30
-unzip ukbEURu_imp_v3_HM3_n50k.chisq10.zip
+WYNTON_SSH='rakshyasharma@log2.wynton.ucsf.edu'
+WYNTON_PROJECT='/wynton/group/andrews/users/rakshyasharma/sleep-duration-analysis'
+
+ssh "$WYNTON_SSH" "mkdir -p '$WYNTON_PROJECT/input/gwas_summary_statistics'"
+rsync -avP \
+  /Users/rakshyasharma/YueSleep/LocusBlend/SleepFactor_LocusBlend.b37.tsv.gz \
+  "$WYNTON_SSH:$WYNTON_PROJECT/input/gwas_summary_statistics/"
+rsync -avP \
+  /Users/rakshyasharma/YueSleep/Dashti2019slepdur.chrall.CPRA_b37.tsv.gz \
+  /Users/rakshyasharma/YueSleep/AustinZimmerman2023_ShortSleep.b37.chrall.tsv.gz \
+  /Users/rakshyasharma/YueSleep/PortasL2026_SleepDuration.b37.chrall.tsv.gz \
+  "$WYNTON_SSH:$WYNTON_PROJECT/input/gwas_summary_statistics/"
 ```
 
-Extract the archive on Wynton into project/shared storage with enough space; do not extract it into this Git repository. Then set the paths and submit one trait at a time:
+The repository is already cloned at `/wynton/group/andrews/users/rakshyasharma/sleep-duration-analysis`. If setting it up on another Wynton account, clone it **after SSHing to Wynton**:
 
 ```bash
-export YUESLEEP_ROOT=/path/on/wynton/YueSleep
-export GCTB_BIN=/path/to/gctb
-export GCTB_LDM=/path/to/reference/ukbEURu_imp_v3_HM3_n50k.chisq10.ldm.sparse
-export GCTB_REF_FREQ=/path/to/matching/reference.frq
+git clone https://github.com/codewithrakshya/sleep-duration-analysis.git \
+  /wynton/group/andrews/users/rakshyasharma/sleep-duration-analysis
+```
 
+#### Download and submit on Wynton
+
+SSH to Wynton first, then run the following there. Do not run these Wynton paths in a Mac terminal.
+
+```bash
+cd /wynton/group/andrews/users/rakshyasharma/sleep-duration-analysis
+REFDIR=/wynton/group/andrews/users/rakshyasharma/gctb_reference
+mkdir -p "$REFDIR"
+df -h "$REFDIR"
+curl -fL --retry 5 \
+  -o "$REFDIR/ukbEURu_imp_v3_HM3_n50k.chisq10.zip" \
+  https://cnsgenomics.com/data/GCTB/ukbEURu_imp_v3_HM3_n50k.chisq10.zip
+unzip -tq "$REFDIR/ukbEURu_imp_v3_HM3_n50k.chisq10.zip"
+unzip -n "$REFDIR/ukbEURu_imp_v3_HM3_n50k.chisq10.zip" -d "$REFDIR"
+
+GCTB_ROOT="$HOME/software/gctb-2.5.1"
+mkdir -p "$GCTB_ROOT"
+curl -fL --retry 3 \
+  -o "$GCTB_ROOT/gctb_2.5.1_Linux.zip" \
+  https://cnsgenomics.com/software/gctb/download/gctb_2.5.1_Linux.zip
+unzip -o "$GCTB_ROOT/gctb_2.5.1_Linux.zip" -d "$GCTB_ROOT"
+export GCTB_BIN="$GCTB_ROOT/gctb_2.5.1_Linux/gctb"
+chmod +x "$GCTB_BIN"
+test -x "$GCTB_BIN"
+
+export GWAS_SUMSTATS_DIR="$PWD/input/gwas_summary_statistics"
+export GCTB_LDM="$REFDIR/ukbEURu_imp_v3_HM3_n50k.chisq10.ldm.sparse"
+
+# Submit one trait first, then check its output before submitting the others.
 bash hpc/submit_gctb.sh sleepfactor
+qstat -u "$USER"
+
+# After confirming the first run, submit the remaining traits individually:
 bash hpc/submit_gctb.sh dashti
 bash hpc/submit_gctb.sh austin_short
 bash hpc/submit_gctb.sh portas
 ```
 
-`GCTB_LDM` is the prefix ending in `.ldm.sparse`; the corresponding `.info` and `.bin` files must exist. The current submission scripts also require a matching PLINK frequency file at `GCTB_REF_FREQ`, particularly to provide allele frequencies when converting SleepFactor summary statistics. Confirm whether the public archive contains usable matching frequencies; otherwise, the scripts need a frequency source before the jobs can run. Once configured, the job converts each source file to GCTB `.ma` format, then runs `gctb --sbayes S --ldm ... --gwas-summary ...`. Results are written under `results/gctb/`, including GCTB's `.parRes` parameter results.
+`GCTB_LDM` is the prefix ending in `.ldm.sparse`; the matching `.info` and `.bin` files must exist. The workflow uses the official Linux GCTB 2.5.1 binary and SGE `qsub`/`#$` directives, not Slurm. GCTB writes the posterior SNP-heritability estimate as `hsq` in each `results/gctb/<trait>.parRes` file.
 
-The source GWAS files are large external files and are not copied to Wynton by these scripts. Transfer them to Wynton first and set `YUESLEEP_ROOT` to their location. Install or build GCTB on Wynton before submitting the jobs.
+Wynton's last day for job submission is January 31, 2027, with remaining jobs expected to finish by February 14, 2027; plan to complete these analyses before then.

@@ -9,16 +9,23 @@
 set -euo pipefail
 
 trait=${1:?Usage: qsub hpc/gctb_trait.sh <trait>}
-project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+project_root="${SGE_O_WORKDIR:-$PWD}"
+if [[ ! -f "$project_root/hpc/prepare_gctb_sumstats.py" ]]; then
+  echo "Could not locate project files from SGE working directory: $project_root" >&2
+  exit 1
+fi
 cd "$project_root"
 
-yuesleep_root="${YUESLEEP_ROOT:-$project_root/..}"
+gwas_dir="${GWAS_SUMSTATS_DIR:-$project_root/input/gwas_summary_statistics}"
 gctb_bin="${GCTB_BIN:-gctb}"
 output_dir="$project_root/results/gctb"
 sumstats="$output_dir/${trait}.ma"
 
 : "${GCTB_LDM:?Set GCTB_LDM to the prefix ending in .ldm.sparse}"
-: "${GCTB_REF_FREQ:?Set GCTB_REF_FREQ to the matching PLINK .frq file}"
+[[ -f "${GCTB_LDM}.info" && -f "${GCTB_LDM}.bin" ]] || {
+  echo "Could not find sparse LD matrix files: ${GCTB_LDM}.info and ${GCTB_LDM}.bin" >&2
+  exit 1
+}
 
 if [[ "$gctb_bin" == */* ]]; then
   [[ -x "$gctb_bin" ]] || { echo "GCTB executable not found: $gctb_bin" >&2; exit 1; }
@@ -30,9 +37,9 @@ else
 fi
 
 python3 hpc/prepare_gctb_sumstats.py "$trait" \
-  --yuesleep-root "$yuesleep_root" \
+  --gwas-dir "$gwas_dir" \
   --output "$sumstats" \
-  --reference-freq "$GCTB_REF_FREQ"
+  --ldm-info "${GCTB_LDM}.info"
 
 mkdir -p "$output_dir"
 "$gctb_bin" \

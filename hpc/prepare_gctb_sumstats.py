@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert the four YueSleep GWAS files to GCTB's tab-delimited .ma format."""
+"""Convert the uploaded GWAS files to GCTB's tab-delimited .ma format."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from typing import TextIO
 
 TRAITS = {
     "sleepfactor": {
-        "path": "LocusBlend/SleepFactor_LocusBlend.b37.tsv.gz",
+        "path": "SleepFactor_LocusBlend.b37.tsv.gz",
         "format": "factor",
         "n": 460003,
     },
@@ -67,44 +67,58 @@ def as_float(raw: str) -> float | None:
     return result if math.isfinite(result) else None
 
 
-def read_reference_frequencies(path: Path) -> dict[str, tuple[str, str, float]]:
-    frequencies: dict[str, tuple[str, str, float]] = {}
+def read_ldm_variants(path: Path) -> dict[str, tuple[str, str, float]]:
+    variants: dict[str, tuple[str, str, float]] = {}
     with open_text(path) as handle:
-        header: list[str] | None = None
+        header = handle.readline().split()
+        required = {"ID", "A1", "A2", "A2Freq"}
+        missing = required.difference(header)
+        if missing:
+            raise ValueError(
+                f"LD-matrix info file is missing required columns "
+                f"{', '.join(sorted(missing))}: {path}"
+            )
+        columns = {name: index for index, name in enumerate(header)}
         for line in handle:
             fields = line.split()
-            if not fields:
+            if not fields or len(fields) < len(header):
                 continue
-            if header is None:
-                header = fields
-                continue
-            row = dict(zip(header, fields))
-            snp = row.get("SNP", "")
-            allele1 = row.get("A1", "")
-            allele2 = row.get("A2", "")
-            maf = as_float(row.get("MAF", ""))
-            if snp and allele1 and allele2 and maf is not None and 0 <= maf <= 0.5:
-                frequencies[snp] = (allele1.upper(), allele2.upper(), maf)
+            snp = fields[columns["ID"]]
+            allele1 = fields[columns["A1"]].upper()
+            allele2 = fields[columns["A2"]].upper()
+            a2_frequency = as_float(fields[columns["A2Freq"]])
+            if (
+                snp
+                and allele1
+                and allele2
+                and allele1 != allele2
+                and a2_frequency is not None
+                and 0 < a2_frequency < 1
+            ):
+                if snp in variants:
+                    raise ValueError(f"Duplicate SNP ID in LD-matrix info file: {snp}")
+                variants[snp] = (allele1, allele2, a2_frequency)
 
-    if not frequencies:
-        raise ValueError(f"No usable PLINK frequency rows found in {path}")
-    return frequencies
+    if not variants:
+        raise ValueError(f"No usable variant rows found in LD-matrix info file: {path}")
+    return variants
 
 
 def reference_effect_frequency(
     snp: str,
     effect_allele: str,
-    reference_frequencies: dict[str, tuple[str, str, float]],
-) -> float | None:
-    reference = reference_frequencies.get(snp)
+    other_allele: str,
+    ldm_variants: dict[str, tuple[str, str, float]],
+) -> tuple[float | None, str]:
+    reference = ldm_variants.get(snp)
     if reference is None:
-        return None
-    allele1, allele2, maf = reference
-    if effect_allele == allele1:
-        return maf
-    if effect_allele == allele2:
-        return 1.0 - maf
-    return None
+        return None, "not_in_reference"
+    allele1, allele2, a2_frequency = reference
+    if (effect_allele, other_allele) == (allele1, allele2):
+        return 1.0 - a2_frequency, "matched"
+    if (effect_allele, other_allele) == (allele2, allele1):
+        return a2_frequency, "matched"
+    return None, "allele_mismatch"
 
 
 def source_values(
@@ -161,29 +175,28 @@ def read_rows(path: Path, source_format: str):
 
 
 def convert(
-    trait: str, yuesleep_root: Path, output: Path, reference_freq: Path | None
+    trait: str, gwas_dir: Path, output: Path, ldm_info: Path
 ) -> None:
     config = TRAITS[trait]
-    source = yuesleep_root / config["path"]
+    source = gwas_dir / config["path"]
     if not source.is_file():
         raise FileNotFoundError(f"GWAS summary statistics not found: {source}")
-
-    reference_frequencies = None
-    if config["format"] == "factor":
-        if reference_freq is None:
-            raise ValueError("--reference-freq is required for sleepfactor")
-        reference_frequencies = read_reference_frequencies(reference_freq)
+    if not ldm_info.is_file():
+        raise FileNotFoundError(f"GCTB LD-matrix info file not found: {ldm_info}")
+    ldm_variants = read_ldm_variants(ldm_info)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     written = 0
-    skipped = 0
+    invalid = 0
+    not_in_reference = 0
+    allele_mismatch = 0
     with output.open("w", encoding="utf-8", newline="") as out:
         writer = csv.writer(out, delimiter="\t", lineterminator="\n")
-        writer.writerow(["SNP", "A1", "A2", "FREQ", "BETA", "SE", "P", "N"])
+        writer.writerow(["SNP", "A1", "A2", "freq", "b", "se", "p", "N"])
         for row in read_rows(source, config["format"]):
             fields = source_values(row, config["format"], config["n"])
             if fields is None:
-                skipped += 1
+                invalid += 1
                 continue
             snp, effect, other, beta_raw, se_raw, p_raw, n_raw = fields
             beta = as_float(beta_raw)
@@ -198,18 +211,19 @@ def convert(
                 or not 0 < p <= 1
                 or n is None
                 or n <= 0
+                or effect == other
             ):
-                skipped += 1
+                invalid += 1
                 continue
 
-            if config["format"] == "factor":
-                if reference_frequencies is None:
-                    raise ValueError("Reference frequencies were not loaded")
-                freq = reference_effect_frequency(snp, effect, reference_frequencies)
-            else:
-                freq = as_float(value(row, "AF"))
-            if freq is None or not 0 < freq < 1 or effect == other:
-                skipped += 1
+            freq, match_status = reference_effect_frequency(
+                snp, effect, other, ldm_variants
+            )
+            if match_status == "not_in_reference":
+                not_in_reference += 1
+                continue
+            if match_status == "allele_mismatch" or freq is None:
+                allele_mismatch += 1
                 continue
 
             writer.writerow(
@@ -229,20 +243,28 @@ def convert(
     if written == 0:
         if output.exists():
             output.unlink()
-        raise ValueError(f"No usable summary-statistic rows were written for {trait}")
-    print(f"{trait}: wrote {written:,} rows; skipped {skipped:,}. Output: {output}")
+        raise ValueError(
+            f"No summary-statistic variants matched the LD reference for {trait} "
+            f"(invalid: {invalid:,}; absent from reference: {not_in_reference:,}; "
+            f"allele mismatches: {allele_mismatch:,})"
+        )
+    print(
+        f"{trait}: wrote {written:,} variants; invalid rows: {invalid:,}; "
+        f"absent from LD reference: {not_in_reference:,}; "
+        f"allele mismatches: {allele_mismatch:,}. Output: {output}"
+    )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trait", choices=TRAITS)
-    parser.add_argument("--yuesleep-root", type=Path, required=True)
+    parser.add_argument("--gwas-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--reference-freq", type=Path)
+    parser.add_argument("--ldm-info", type=Path, required=True)
     args = parser.parse_args()
 
     try:
-        convert(args.trait, args.yuesleep_root, args.output, args.reference_freq)
+        convert(args.trait, args.gwas_dir, args.output, args.ldm_info)
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
